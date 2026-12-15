@@ -1,0 +1,40 @@
+name: Public sample validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      PROTEOMICS_MAIZE_ARCHIVE: sample_evals/eval-243826/environment/task_data/maxquant-output.zip
+      PROTEOMICS_CONTAMINANT_TABLE: sample_evals/eval-238356/environment/task_data/modificationSpecificPeptides.txt
+      PROTEOMICS_WORM_TABLE: sample_evals/eval-228964/environment/task_data/proteinGroups.txt
+      PROTEOMICS_WORM_DESIGN: sample_evals/eval-228964/environment/task_data/experimentalDesignTemplate.txt
+      PROTEOMICS_RUN_DOCKER_TESTS: "1"
+      PROTEOMICS_VENDOR_SITE_PACKAGES: .venv/lib/python3.13/site-packages
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@681c641aba71e4a1c380be3ab5e12ad51f415867 # v7.1.6
+        with:
+          version: "0.13.6"
+      - name: Install locked verifier
+        run: |
+          uv python install 3.13.14
+          uv venv --python 3.13.14 .venv
+          uv pip sync --python .venv/bin/python scripts/requirements.lock
+          uv pip check --python .venv/bin/python
+      - name: Verify public sources and fixtures
+        run: |
+          docker pull python@sha256:9662417aace5ae7b8e2609cce472b72a8958e134ba372808abe9cc1a0c0125e6
+          .venv/bin/python scripts/sample_validation.py preflight --require-data
+          .venv/bin/python -m unittest discover -s tests -v

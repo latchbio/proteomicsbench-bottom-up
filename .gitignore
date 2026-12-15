@@ -1,0 +1,6 @@
+.venv/
+.harbor-venv/
+.reference-venv/
+__pycache__/
+outputs/
+*.pyc
